@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OptiFreight · AI-Based Global Freight &amp; Multimodal Optimization</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="styles.css?v=20" />
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">◆</div>
+      <div>
+        <div class="brand-name">OptiFreight</div>
+        <div class="brand-sub">Freight &amp; Trade</div>
+      </div>
+    </div>
+    <nav>
+      <div class="nav-group">Assistant</div>
+      <button class="nav-item nav-ai" data-view="assistant"><span>✦</span> Ask OptiFreight</button>
+      <div class="nav-group">Control tower</div>
+      <button class="nav-item active" data-view="overview"><span>◉</span> Overview</button>
+      <button class="nav-item" data-view="tower"><span>▤</span> KPI Control Tower</button>
+      <div class="nav-group">Plan &amp; execute</div>
+      <button class="nav-item" data-view="new"><span>⌁</span> Plan Order</button>
+      <button class="nav-item" data-view="shipments"><span>▦</span> Orders</button>
+      <button class="nav-item" data-view="workflow"><span>⇄</span> Order Pipeline</button>
+      <div class="nav-group">Exceptions — action required</div>
+      <button class="nav-item" data-view="customs"><span>★</span> Customs Desk <span class="nav-badge" id="badgeCustoms"></span></button>
+      <button class="nav-item" data-view="finance-desk"><span>$</span> Trade Finance <span class="nav-badge" id="badgeBank"></span></button>
+      <div class="nav-group">Supply chain planning</div>
+      <button class="nav-item" data-view="sourcing"><span>◈</span> Global Sourcing</button>
+      <button class="nav-item" data-view="inventory"><span>▥</span> Inventory Planner</button>
+      <button class="nav-item" data-view="bullwhip"><span>∿</span> Bullwhip Simulator</button>
+      <button class="nav-item" data-view="risk"><span>⚑</span> Supplier Risk</button>
+      <button class="nav-item" data-view="shock"><span>⇅</span> Tariff &amp; FX Shock</button>
+      <div class="nav-group">Optimize &amp; analyze</div>
+      <button class="nav-item nav-crisis" data-view="crisis"><span>⚠</span> Freight Crisis Room</button>
+      <button class="nav-item" data-view="optimizer"><span>⚙</span> Route Optimizer</button>
+      <button class="nav-item" data-view="map"><span>◎</span> Network Map</button>
+      <button class="nav-item" data-view="analytics"><span>▣</span> Analytics</button>
+      <button class="nav-item" data-view="tools"><span>⚖</span> Trade Tools</button>
+      <button class="nav-item" data-view="events"><span>⚡</span> Activity Log</button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="dot-ok" id="globalHealthDot"></div>
+      <span id="globalHealthText">checking…</span>
+    </div>
+  </aside>
+
+  <main class="content">
+    <!-- ✦ ASK OptiFreight (AI assistant) -->
+    <section class="view" id="view-assistant">
+      <header class="page-head">
+        <h1>Ask OptiFreight <span class="portal-tag">AI assistant</span></h1>
+        <p>Ask about any order, the live supply-chain KPIs, multimodal route optimization, or how the platform works. Answers come straight from the platform's own live data — nothing is hard-coded.</p>
+      </header>
+      <div class="ai-wrap">
+        <div id="aiChat" class="ai-chat"></div>
+        <div class="ai-suggest" id="aiSuggest"></div>
+        <form id="aiForm" class="ai-bar" autocomplete="off">
+          <input id="aiInput" class="ai-input" type="text" placeholder="Ask OptiFreight anything…  e.g.  how many shipments are on hold?" />
+          <button class="ai-send" type="submit">Ask ▸</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- KPI CONTROL TOWER -->
+    <section class="view" id="view-tower">
+      <header class="page-head">
+        <h1>KPI Control Tower <span class="portal-tag">supply-chain performance</span></h1>
+        <p>The health of the whole supply chain on one screen — service, speed, cost, cash and carbon, computed live across every order. Open exceptions that need a decision are surfaced at the bottom.</p>
+      </header>
+      <div class="kpi-band" id="towerKpis"></div>
+      <h2 class="section-title">SCOR process coverage</h2>
+      <div class="scor-strip" id="scorStrip"></div>
+      <div class="chart-grid">
+        <div class="card chart-card"><h3>On-time delivery by lane</h3><div id="towerOtif" class="barset"></div></div>
+        <div class="card chart-card"><h3>Cost-to-serve by commodity</h3><div id="towerCost" class="barset"></div></div>
+        <div class="card chart-card"><h3>CO₂ footprint by transport mode</h3><div id="towerCo2" class="barset"></div></div>
+        <div class="card chart-card"><h3>Order status mix</h3><div id="towerStatus" class="barset"></div></div>
+      </div>
+      <h2 class="section-title">Open exceptions</h2>
+      <div id="towerExceptions" class="task-list"></div>
+    </section>
+
+    <!-- ROUTE OPTIMIZER -->
+    <!-- ◈ GLOBAL SOURCING DECISION -->
+    <section class="view" id="view-sourcing">
+      <header class="page-head">
+        <h1>Global Sourcing Decision <span class="portal-tag">total landed cost</span></h1>
+        <p>Where should we buy this part? OptiFreight compares candidate supplier countries on <b>total landed cost</b> — purchase price, freight, import duty &amp; VAT, in-transit inventory and a risk premium — not just the unit price.</p>
+      </header>
+      <div class="scm-how"><b>How this works</b> Duty, VAT and brokerage come live from the <b>Compliance service</b> duty engine. Freight and transit time use the Route Optimizer's multimodal cost model. In-transit inventory = goods value × carrying rate × transit days ÷ 365. Risk premium = supplier risk score (from <i>Supplier Risk</i>) × max premium % × purchase cost. Lowest <b>risk-adjusted landed cost</b> wins.</div>
+      <div class="scm-two">
+        <div class="card scm-form">
+          <div class="scm-h">Product &amp; demand</div>
+          <label>Product (HS code) <select id="src_hs"></select></label>
+          <div class="grid2">
+            <label>Destination <select id="src_dest">
+              <option>US Houston</option><option>DE Hamburg</option><option>GB Felixstowe</option><option>JP Tokyo</option><option>IN Nhava Sheva</option>
+            </select></label>
+            <label>Annual quantity (units) <input id="src_qty" type="number" value="120000" min="1" step="1000" /></label>
+            <label>Unit weight (kg) <input id="src_wt" type="number" value="2.5" min="0.01" step="0.1" /></label>
+            <label>Shipments per year <input id="src_n" type="number" value="12" min="1" step="1" /></label>
+            <label>Carrying rate (%/yr) <input id="src_carry" type="number" value="20" min="0" step="1" /></label>
+            <label>Max risk premium (%) <input id="src_prem" type="number" value="10" min="0" step="1" /></label>
+          </div>
+        </div>
+        <div class="card scm-form">
+          <div class="scm-h">Candidate suppliers <span class="muted">— unit prices are illustrative</span></div>
+          <table class="scm-in-t" id="src_sup"></table>
+          <button class="btn-primary" id="src_btn">◈ Compare suppliers</button>
+        </div>
+      </div>
+      <div id="src_out"></div>
+    </section>
+
+    <!-- ▥ INVENTORY PLANNER -->
+    <section class="view" id="view-inventory">
+      <header class="page-head">
+        <h1>Inventory Planner <span class="portal-tag">EOQ · safety stock · ROP</span></h1>
+        <p>How much to order, when to reorder, and how much buffer to hold — and how the <b>transport mode's lead time</b> changes the inventory you must carry.</p>
+      </header>
+      <div class="scm-how"><b>How this works</b> EOQ = √(2·D·S ÷ H). Safety stock = z · √(LT·σd² + d²·σLT²). Reorder point = d·LT + safety stock. Pipeline (in-transit) stock = d·LT. H = unit cost × holding rate. Mode lead times are taken from the <i>Freight Crisis Room</i> route assumptions, so editing them there changes this page too.</div>
+      <div class="scm-two">
+        <div class="card scm-form">
+          <div class="grid2">
+            <label>Average daily demand (units) <input id="inv_d" type="number" value="40" min="0.1" step="1" /></label>
+            <label>Demand std. dev. (units/day) <input id="inv_sd" type="number" value="12" min="0" step="1" /></label>
+            <label>Lead time (days) <input id="inv_lt" type="number" value="18" min="0.5" step="0.5" /></label>
+            <label>Lead-time std. dev. (days) <input id="inv_slt" type="number" value="3" min="0" step="0.5" /></label>
+            <label>Service level <select id="inv_sl"><option value="0.90">90%</option><option value="0.95" selected>95%</option><option value="0.975">97.5%</option><option value="0.99">99%</option><option value="0.995">99.5%</option></select></label>
+            <label>Ordering cost per order (USD) <input id="inv_s" type="number" value="400" min="0" step="10" /></label>
+            <label>Unit cost (USD) <input id="inv_c" type="number" value="50" min="0.01" step="1" /></label>
+            <label>Holding rate (%/yr) <input id="inv_h" type="number" value="20" min="0" step="1" /></label>
+            <label>Unit weight (kg) <input id="inv_w" type="number" value="2.5" min="0" step="0.1" /></label>
+          </div>
+        </div>
+        <div class="card"><div class="scm-kpis" id="inv_kpis"></div></div>
+      </div>
+      <div class="card scm-chart-card"><div class="scm-h">Stock level over time <span class="muted">— deterministic demand, order of EOQ placed at the reorder point</span></div><div id="inv_chart"></div></div>
+      <div class="section-title">Transport mode vs inventory — the logistics trade-off</div>
+      <div class="card"><div id="inv_modes"></div></div>
+    </section>
+
+    <!-- ∿ BULLWHIP SIMULATOR -->
+    <section class="view" id="view-bullwhip">
+      <header class="page-head">
+        <h1>Bullwhip Effect Simulator <span class="portal-tag">demand amplification</span></h1>
+        <p>A small wobble in customer demand turns into big order swings as it travels upstream. Watch it happen across four tiers — then turn on information sharing and watch it shrink.</p>
+      </header>
+      <div class="scm-how"><b>How this works</b> Each tier forecasts demand with a moving average of the last <i>n</i> weeks and uses an order-up-to policy: order = demand received + (L+1) × (change in forecast). Bullwhip ratio = Variance(orders placed) ÷ Variance(customer demand). With <b>information sharing</b> every tier forecasts from real customer demand instead of the orders it receives. Theoretical lower bound per stage (Chen et al., 2000): 1 + 2(L+1)/n + 2(L+1)²/n².</div>
+      <div class="card scm-bw-controls">
+        <label>Customer demand pattern <select id="bw_pat"><option value="step">Step increase (+20% at week 10)</option><option value="steady">Steady with noise</option><option value="season">Seasonal</option></select></label>
+        <label>Weeks <input id="bw_T" type="number" value="52" min="20" max="104" step="1" /></label>
+        <label>Lead time per tier (weeks) <input id="bw_L" type="number" value="2" min="0" max="8" step="1" /></label>
+        <label>Moving-average window n <input id="bw_n" type="number" value="6" min="1" max="20" step="1" /></label>
+        <label class="scm-check"><input type="checkbox" id="bw_share" /> Share customer demand information with all tiers</label>
+        <button class="btn-ghost" id="bw_seed">↻ New random demand</button>
+      </div>
+      <div class="card scm-chart-card"><div class="scm-h" id="bw_title">Orders placed by each tier</div><div id="bw_chart"></div></div>
+      <div class="card"><div id="bw_table"></div></div>
+    </section>
+
+    <!-- ⚑ SUPPLIER RISK SCORECARD -->
+    <section class="view" id="view-risk">
+      <header class="page-head">
+        <h1>Supplier Risk Scorecard <span class="portal-tag">risk heat-map</span></h1>
+        <p>Rate each supplier country on the risks that disrupt global supply chains. The weighted score feeds the Global Sourcing decision as a risk premium.</p>
+      </header>
+      <div class="scm-how"><b>How this works</b> Each factor is scored 1 (low risk) to 5 (high risk). Score = Σ weight × (rating − 1) ÷ 4 ÷ Σ weights × 100. Low &lt; 35 ≤ Medium &lt; 60 ≤ High. Ratings are <b>illustrative assessments</b> — click any cell to change it. The last factor is <b>live</b>: the share of this platform's orders from that country that were held or rejected by customs.</div>
+      <div class="card"><div class="fcr-tbl-wrap"><table class="scm-risk" id="risk_table"></table></div></div>
+      <div class="scm-risk-rank" id="risk_rank"></div>
+    </section>
+
+    <!-- ⇅ TARIFF & FX SHOCK -->
+    <section class="view" id="view-shock">
+      <header class="page-head">
+        <h1>Tariff &amp; Currency Shock <span class="portal-tag">trade-policy stress test</span></h1>
+        <p>What happens to our costs if a government raises tariffs or a currency moves? OptiFreight re-prices every affected live order and re-runs the sourcing decision.</p>
+      </header>
+      <div class="scm-how"><b>How this works</b> The baseline for each order comes live from the <b>Compliance service</b> duty engine (duty rate, VAT rate, landed cost). The shock adds the tariff change to the duty rate and scales the goods value by the currency change, then re-applies the same formula: duty = customs value × duty rate; VAT = (customs value + duty) × VAT rate. Stored orders are <b>not modified</b>.</div>
+      <div class="card">
+        <div class="scm-h">Shock scenario <span class="muted">— currency change = supplier currency vs USD (+10% = goods cost 10% more in USD)</span></div>
+        <table class="scm-in-t" id="shock_in"></table>
+        <div class="scm-btnrow"><button class="btn-primary" id="shock_btn">⇅ Apply shock</button><button class="btn-ghost" id="shock_preset">Preset: +25% tariff on China</button></div>
+      </div>
+      <div id="shock_out"></div>
+    </section>
+
+    <!-- ⚠ FREIGHT CRISIS ROOM -->
+    <section class="view" id="view-crisis">
+      <header class="page-head">
+        <h1>Freight Crisis Room <span class="portal-tag">disruption &amp; decision simulator</span></h1>
+        <p>You are the logistics manager for an international shipment. Something goes wrong in transit — pick the disruption, compare sea, air, multimodal and rerouting responses, and see the financial and operational consequences of your decision.</p>
+      </header>
+      <div class="fcr-banner"><b>SIMULATION</b><span>Every figure on this page is calculated from the editable assumptions at the bottom of the page. They are illustrative planning values for a teaching simulation — <u>not</u> live carrier quotations or real-time port data.</span></div>
+
+      <!-- A · SHIPMENT SCENARIO -->
+      <div class="section-title">A · Shipment scenario</div>
+      <div class="fcr-a">
+        <div class="card fcr-setup">
+          <label>Shipment source
+            <select id="fcr_source"><option value="demo">Demonstration shipment — FR-2026-001 (illustrative)</option></select>
+          </label>
+          <div class="grid2">
+            <label>Delivery deadline (days) <input id="fcr_deadline" type="number" min="1" step="1" /></label>
+            <label>Transport budget (USD) <input id="fcr_budget" type="number" min="0" step="100" /></label>
+            <label>Cargo value (USD) <input id="fcr_value" type="number" min="0" step="1000" /></label>
+            <label>Shipment weight (kg) <input id="fcr_weight" type="number" min="1" step="100" /></label>
+          </div>
+          <p class="hint" id="fcr_srcNote"></p>
+        </div>
+        <div class="card fcr-manifest" id="fcr_manifest"></div>
+      </div>
+
+      <!-- B · DISRUPTION GENERATOR -->
+      <div class="section-title">B · What went wrong with the shipment? <button class="btn-ghost fcr-reset" id="fcr_reset">↺ Reset scenario</button></div>
+      <div class="fcr-crises" id="fcr_crises"></div>
+
+      <!-- C · DECISION CENTRE -->
+      <div id="fcr_after" class="fcr-locked">
+        <div class="section-title">C · Transportation decision centre <span class="fcr-est">illustrative estimates</span></div>
+        <h2 class="fcr-q">How would you respond to this disruption?</h2>
+        <div class="fcr-opts" id="fcr_opts"></div>
+
+        <!-- D · COMPARISON & OPTIMIZATION -->
+        <div class="section-title">D · Route comparison &amp; optimization</div>
+        <div class="card fcr-d">
+          <div class="fcr-weights">
+            <div class="fcr-wt-h">Optimization priorities <span class="muted">(normalised automatically)</span></div>
+            <div class="prio"><div class="prio-top"><span>Total cost</span><b id="fcr_wCostV"></b></div><input type="range" id="fcr_wCost" min="0" max="100" /></div>
+            <div class="prio"><div class="prio-top"><span>Transit time</span><b id="fcr_wTimeV"></b></div><input type="range" id="fcr_wTime" min="0" max="100" /></div>
+            <div class="prio"><div class="prio-top"><span>CO₂ emissions</span><b id="fcr_wCo2V"></b></div><input type="range" id="fcr_wCo2" min="0" max="100" /></div>
+          </div>
+          <div class="fcr-tbl-wrap"><table class="fcr-tbl" id="fcr_table"></table></div>
+          <div class="fcr-rec" id="fcr_rec"></div>
+        </div>
+
+        <!-- E · DECISION OUTCOME -->
+        <div class="section-title">E · Decision outcome</div>
+        <div class="card fcr-out" id="fcr_outcome"></div>
+        <div class="card fcr-logcard">
+          <div class="fcr-wt-h">Decision log <span class="muted">(this session)</span></div>
+          <div id="fcr_log"></div>
+        </div>
+      </div>
+      <div class="fcr-placeholder" id="fcr_placeholder">Select a disruption above to open the decision centre.</div>
+
+      <!-- ASSUMPTIONS -->
+      <div class="section-title">Model assumptions — illustrative &amp; editable</div>
+      <details class="card fcr-assume" id="fcr_assume">
+        <summary>Show / edit the assumptions behind every number <span class="muted">(rates, transit days, disruption effects, CO₂ factors)</span></summary>
+        <div id="fcr_assumeBody"></div>
+      </details>
+    </section>
+
+    <section class="view" id="view-optimizer">
+      <header class="page-head">
+        <h1>Route Optimizer <span class="portal-tag">multimodal optimization</span></h1>
+        <p>For any lane, OptiFreight generates alternative multimodal routings and scores each on cost, transit time, CO₂ and reliability. Set your priorities with the sliders and it picks the optimal route — the trade-off every supply chain has to make.</p>
+      </header>
+      <div class="split opt-split">
+        <div class="card opt-controls">
+          <div class="grid2">
+            <label>Origin <input id="opt_origin" value="CN Shanghai" /></label>
+            <label>Destination <input id="opt_dest" value="DE Hamburg" /></label>
+          </div>
+          <label>Cargo weight (tonnes) <input id="opt_tons" type="number" value="20" /></label>
+          <div class="opt-weights">
+            <div class="prio"><div class="prio-top"><span>Cost</span><b id="wCostV">40%</b></div><input type="range" id="wCost" min="0" max="100" value="40" /></div>
+            <div class="prio"><div class="prio-top"><span>Speed</span><b id="wTimeV">30%</b></div><input type="range" id="wTime" min="0" max="100" value="30" /></div>
+            <div class="prio"><div class="prio-top"><span>CO₂</span><b id="wCo2V">15%</b></div><input type="range" id="wCo2" min="0" max="100" value="15" /></div>
+            <div class="prio"><div class="prio-top"><span>Reliability</span><b id="wRelV">15%</b></div><input type="range" id="wRel" min="0" max="100" value="15" /></div>
+          </div>
+          <button class="btn-primary" id="opt_btn">⚙ Optimize route</button>
+          <p class="opt-note">Weights are normalised automatically. The optimizer compares full door-to-door multimodal options, not just the main leg.</p>
+        </div>
+        <div id="opt_result" class="opt-result card"><p class="muted">Set a lane and your priorities, then click <b>Optimize route</b>.</p></div>
+      </div>
+    </section>
+
+    <!-- 1 · OVERVIEW -->
+    <section class="view active" id="view-overview">
+      <header class="page-head">
+        <h1>Supply Chain Control Tower <span class="portal-tag">end-to-end GSCM</span></h1>
+        <p>OptiFreight is a Global Supply Chain Management control tower. It <b>plans</b>, <b>sources &amp; clears</b>, <b>optimizes</b>, <b>finances</b> and <b>delivers</b> international multimodal shipments as one connected flow — order to doorstep — with live visibility, exception handling and KPI control.</p>
+      </header>
+
+      <!-- SCOR-aligned flow -->
+      <div class="howto">
+        <div class="howto-step"><b>P</b><div><div class="h-t">Plan</div><div class="h-s">Order, cargo, Incoterm, parties</div></div></div>
+        <div class="howto-chev">→</div>
+        <div class="howto-step"><b>S</b><div><div class="h-t">Source &amp; clear</div><div class="h-s">Screening + duty + landed cost</div></div></div>
+        <div class="howto-chev">→</div>
+        <div class="howto-step"><b>D</b><div><div class="h-t">Optimize &amp; deliver</div><div class="h-s">Best multimodal route + docs</div></div></div>
+        <div class="howto-chev">→</div>
+        <div class="howto-step"><b>R</b><div><div class="h-t">Track &amp; respond</div><div class="h-s">Live milestones + exceptions</div></div></div>
+      </div>
+      <button class="btn-primary start-demo" data-goto="new">▶ Start — plan an order</button>
+
+      <div class="stat-row" id="statRow"></div>
+
+      <h2 class="section-title">End-to-end supply chain — 8 integrated functions</h2>
+      <div class="service-grid" id="serviceGrid"></div>
+
+      <h2 class="section-title">One order, one connected flow</h2>
+      <div class="flow" id="flow">
+        <div class="flow-node"><b>Plan</b><span>order intake</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node"><b>Source</b><span>customs · landed cost</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node"><b>Optimize</b><span>multimodal route</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node"><b>Document</b><span>B/L · invoice · LC</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node"><b>Deliver</b><span>track &amp; trace</span></div>
+      </div>
+      <p class="flow-note">Every order flows through the whole chain automatically, with full visibility end-to-end. A customs <b>hold</b> raises an <b>exception</b> that is routed to the right desk and resolved before the order moves on.</p>
+    </section>
+
+    <!-- CUSTOMS DESK (portal) -->
+    <section class="view" id="view-customs">
+      <header class="page-head">
+        <h1>Customs Desk <span class="portal-tag">Compliance exception queue</span></h1>
+        <p>Orders screening put <b>ON HOLD</b> arrive here as exceptions. Clearing one releases the order downstream (routing &amp; delivery proceed); rejecting one cancels the order and reverses the plan. This is the supply chain's control-tower response to a compliance disruption.</p>
+      </header>
+      <div id="customsTasks" class="task-list"></div>
+    </section>
+
+    <!-- TRADE FINANCE DESK (portal) -->
+    <section class="view" id="view-finance-desk">
+      <header class="page-head">
+        <h1>Trade Finance <span class="portal-tag">Issuing Bank portal</span></h1>
+        <p>Every Letter of Credit is applied for, then waits here for the bank to <b>approve</b> it. Approving activates the LC; rejecting voids it. Trade finance is the cash-flow lever of the supply chain — it governs when goods are released and paid for.</p>
+      </header>
+      <div id="bankTasks" class="task-list"></div>
+    </section>
+
+    <!-- SAGA MONITOR -->
+    <section class="view" id="view-workflow">
+      <header class="page-head">
+        <h1>Order Pipeline <span class="portal-tag">end-to-end visibility</span></h1>
+        <p>Every order's progress across the whole supply chain, in one board. Green = done, amber = in progress, red = exception (held or cancelled). This is the control tower's live view of work-in-process.</p>
+      </header>
+      <div class="saga-legend" id="sagaLegend"></div>
+      <div id="sagaBoard" class="saga-board"></div>
+    </section>
+
+    <!-- LIVE MAP -->
+    <section class="view" id="view-map">
+      <header class="page-head">
+        <h1>Network Map <span class="portal-tag">global flow</span></h1>
+        <p>The whole supply-chain network on one map — every order on its real trade lane, origin node to destination node. Arcs are coloured by live status; dots move along the lanes in transit. Click any lane to open the order.</p>
+      </header>
+      <div class="card map-card">
+        <div id="worldMap" class="map-wrap"></div>
+        <div class="map-overlay">
+          <div class="map-stats" id="mapStats">loading…</div>
+          <div class="map-legend">
+            <span><i class="ml" style="background:#059669"></i>Delivered</span>
+            <span><i class="ml" style="background:#2563eb"></i>In transit</span>
+            <span><i class="ml" style="background:#94a3b8"></i>Processing</span>
+            <span><i class="ml" style="background:#dc2626"></i>On hold</span>
+          </div>
+        </div>
+        <div id="mapNote" class="map-note"></div>
+      </div>
+    </section>
+
+    <!-- ANALYTICS -->
+    <section class="view" id="view-analytics">
+      <header class="page-head">
+        <h1>Analytics</h1>
+        <p>Live operational and trade metrics, computed across every shipment the platform has processed. Numbers come straight from the services — nothing is hard-coded.</p>
+      </header>
+      <div class="kpi-band" id="kpiBand"></div>
+      <div class="chart-grid">
+        <div class="card chart-card">
+          <h3>Shipments by status</h3>
+          <div id="chartStatus" class="barset"></div>
+        </div>
+        <div class="card chart-card">
+          <h3>Transport mode split</h3>
+          <div id="chartMode" class="donut-wrap"></div>
+        </div>
+        <div class="card chart-card">
+          <h3>Trade value by lane — top 6</h3>
+          <div id="chartLane" class="barset"></div>
+        </div>
+        <div class="card chart-card">
+          <h3>Duty &amp; tax collected by commodity</h3>
+          <div id="chartDuty" class="barset"></div>
+        </div>
+        <div class="card chart-card">
+          <h3>Carriers booked</h3>
+          <div id="chartCarrier" class="barset"></div>
+        </div>
+        <div class="card chart-card">
+          <h3>Incoterm usage</h3>
+          <div id="chartInco" class="barset"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2 · CREATE SHIPMENT -->
+    <section class="view" id="view-new">
+      <header class="page-head">
+        <h1>Plan Order</h1>
+        <p>Pick an example (or edit the fields), place the order, and watch it flow through the whole supply chain live on the right.</p>
+      </header>
+
+      <div class="scenarios">
+        <button type="button" class="scn" data-scn="standard">
+          <b>Example A · Clean shipment</b><span>Electronics · Shanghai → Hamburg · clears customs</span>
+        </button>
+        <button type="button" class="scn alt" data-scn="hold">
+          <b>Example B · Compliance hold</b><span>Flagged shipper · screening stops the shipment</span>
+        </button>
+      </div>
+
+      <div class="split">
+        <form id="shipmentForm" class="card form">
+          <div class="grid2">
+            <label>Origin <input name="origin" value="CN Shanghai" required /></label>
+            <label>Destination <input name="destination" value="DE Hamburg" required /></label>
+          </div>
+          <div class="grid2">
+            <label>Transport Mode
+              <select name="mode"><option>OCEAN</option><option>AIR</option><option>ROAD</option></select>
+            </label>
+            <label>Incoterm
+              <select name="incoterm"><option>FOB</option><option>CIF</option><option>EXW</option><option>DAP</option><option>DDP</option><option>CFR</option><option>FCA</option></select>
+            </label>
+          </div>
+          <div class="grid2">
+            <label>HS Code
+              <select name="hsCode" id="hsSelect"></select>
+            </label>
+            <label>Goods Value <input name="goodsValue" type="number" value="420000" /></label>
+          </div>
+
+          <details class="advanced">
+            <summary>Advanced details (optional)</summary>
+            <label>Goods Description <input name="description" value="Portable laptop computers" /></label>
+            <div class="grid3">
+              <label>Quantity <input name="quantity" type="number" value="500" /></label>
+              <label>Weight (kg) <input name="weightKg" type="number" value="2200" /></label>
+              <label>Currency <input name="currency" value="USD" /></label>
+            </div>
+            <div class="grid2">
+              <label>Freight Cost <input name="freight" type="number" value="8500" /></label>
+              <label>Insurance <input name="insurance" type="number" value="2100" /></label>
+            </div>
+            <div class="grid2">
+              <label>Shipper (Seller) <input name="shipperName" value="Shenzhen Tech Exports" /></label>
+              <label>Shipper Country <input name="shipperCountry" value="CN" /></label>
+            </div>
+            <div class="grid2">
+              <label>Consignee (Buyer) <input name="consigneeName" value="Bavaria Imports GmbH" /></label>
+              <label>Consignee Country <input name="consigneeCountry" value="DE" /></label>
+            </div>
+          </details>
+
+          <button type="submit" class="btn-primary">Create shipment &amp; run the workflow</button>
+        </form>
+
+        <div class="card" id="sagaPanel">
+          <h3>Live order flow</h3>
+          <div id="sagaSteps" class="saga empty">Place an order to watch it flow through the supply chain — plan, source, optimize, document, deliver — in real time.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3 · SHIPMENTS -->
+    <section class="view" id="view-shipments">
+      <header class="page-head">
+        <h1>Orders</h1>
+        <p>Every order and its live status across the supply chain. Search, filter by status, then click a row to see its landed cost, route, documents and tracking.</p>
+      </header>
+      <div class="tbl-toolbar">
+        <input id="shipSearch" class="search" type="search" placeholder="Search reference, lane, cargo, party…" />
+        <div class="filter-chips" id="statusFilters"></div>
+      </div>
+      <div class="card"><table class="tbl" id="shipTable"><thead>
+        <tr><th>Reference</th><th>Lane</th><th>Cargo</th><th>Mode</th><th>Incoterm</th><th>Value</th><th>Created</th><th>Status</th></tr>
+      </thead><tbody></tbody></table></div>
+    </section>
+
+    <!-- TRADE TOOLS -->
+    <section class="view" id="view-tools">
+      <header class="page-head">
+        <h1>Trade Tools</h1>
+        <p>The two core Global Trade Management calculations, on their own — handled by the Compliance service.</p>
+      </header>
+      <div class="split">
+        <div class="card">
+          <h3>Landed Cost Calculator</h3>
+          <div class="grid2">
+            <label>Goods Value <input id="lc_goods" type="number" value="420000" /></label>
+            <label>Freight <input id="lc_freight" type="number" value="8500" /></label>
+          </div>
+          <div class="grid2">
+            <label>Insurance <input id="lc_ins" type="number" value="2100" /></label>
+            <label>HS Code <select id="lc_hs"></select></label>
+          </div>
+          <div class="grid3">
+            <label>Origin <input id="lc_origin" value="CN" /></label>
+            <label>Destination <input id="lc_dest" value="DE" /></label>
+            <label>Incoterm <select id="lc_inco"><option>FOB</option><option>CIF</option><option>DDP</option><option>DAP</option><option>EXW</option></select></label>
+          </div>
+          <button class="btn-primary" id="lc_btn">Calculate Landed Cost</button>
+          <div id="lc_result"></div>
+        </div>
+        <div class="card">
+          <h3>Denied-Party &amp; Sanctions Screening</h3>
+          <label>Shipper Name <input id="sc_shipper" value="Shenzhen Tech Exports" /></label>
+          <label>Consignee Name <input id="sc_consignee" value="Bavaria Imports GmbH" /></label>
+          <div class="grid2">
+            <label>Origin Country <input id="sc_origin" value="CN" /></label>
+            <label>Destination Country <input id="sc_dest" value="DE" /></label>
+          </div>
+          <button class="btn-primary" id="sc_btn">Run Screening</button>
+          <div id="sc_result"></div>
+          <h4 class="mini-title">Incoterms 2020 Reference</h4>
+          <div id="incotermRef" class="chips"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LIVE EVENTS -->
+    <section class="view" id="view-events">
+      <header class="page-head">
+        <h1>Activity Log</h1>
+        <p>Every event across the supply chain, newest first — a live audit trail of what happened to each order, end-to-end.</p>
+      </header>
+      <div class="card"><div id="eventFeed" class="feed"></div></div>
+    </section>
+  </main>
+
+  <!-- Shipment detail drawer -->
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="drawer" id="drawer"><div id="drawerBody"></div></aside>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="app.js?v=20"></script>
+</body>
+</html>
